@@ -1,0 +1,34 @@
+mxl-launcher
+Copyright 2026 The mxl-launcher Authors
+
+This product includes software developed as part of the mxl-launcher
+project, released under the Apache License, Version 2.0.
+
+--------------------------------------------------------------------
+Bundled third-party material — full attribution and provenance per
+file lives in assets/*/SOURCE.md and the "Licenses and attributions"
+section of README.md.
+
+Typefaces
+  * Font Awesome 6 Free (fa-solid-900.ttf, fa-brands-400.ttf)
+    Copyright (c) Font Awesome, license: CC BY 4.0 (fonts).
+    https://fontawesome.com
+
+  * Metamorphous (metamorphous.otf) — Copyright (c) 2011 by Sorkin Type
+    Co, with Reserved Font Name "Metamorphous"; licensed under the SIL
+    Open Font License, Version 1.1 (full text in assets/fonts/OFL-1.1.txt).
+
+  * Roboto Condensed (RobotoCondensed.ttf) — Copyright the Roboto
+    project authors; licensed under the Apache License, Version 2.0.
+    https://fonts.google.com/specimen/Roboto+Condensed
+
+Code dependencies
+  * github.com/jupiterrider/purego-sdl3 — public domain (UNLICENSE).
+  * github.com/ebitengine/purego — Apache License, Version 2.0.
+
+Game artwork
+  * Median XL launcher/UI assets are used and redistributed with the
+    written permission of the Median XL team. Diablo, Diablo II and
+    Diablo II: Resurrected are trademarks of Blizzard Entertainment.
+    This launcher is not affiliated with or endorsed by Blizzard
+    Entertainment or the Median XL team.

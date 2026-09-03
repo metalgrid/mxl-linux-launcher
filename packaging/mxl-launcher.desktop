@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Median XL Launcher
+GenericName=Median XL Launcher
+Comment=Native Linux launcher for Median XL
+Exec=mxl-launcher
+Icon=mxl-launcher
+StartupWMClass=mxl-launcher
+Categories=Game;
+Terminal=false

@@ -1,0 +1,22 @@
+# local build output
+/mxl-launcher-preview
+/mxl-ui-*.png
+
+# local/editor noise
+/.idea/
+/.vscode/
+/.pi/
+*.log
+
+# Diablo II / Median XL runtime artifacts (the game drops these in cwd on launch)
+/BnetLog.txt
+/d2gl.ini
+/D2*.txt
+
+# AppImage build artifacts (produced by build-appimage.sh)
+/mxl-launcher-*-x86_64.AppImage
+/AppDir/
+/build/
+
+# bare binary emitted by go build ./...
+/mxl-launcher
