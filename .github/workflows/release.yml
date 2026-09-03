@@ -1,0 +1,76 @@
+name: Release
+
+# Build the AppImage and publish a GitHub release for every pushed tag
+# (v*). The version string is stamped from `git describe --tags`, so the
+# tag itself drives both the filename and the in-app version label.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  appimage:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history + tags for git describe
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config \
+            imagemagick \
+            libgl1-mesa-dev libasound2-dev libpulse-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
+            libxi-dev libxfixes-dev libwayland-dev libdecor-0-dev \
+            libudev-dev libdbus-1-dev libpipewire-0.3-dev \
+            libfreetype-dev libharfbuzz-dev \
+            libpng-dev libjpeg-dev libwebp-dev
+
+      - name: Build SDL3 runtime stack
+        # The launcher dlopens SDL3/SDL3_image/SDL3_ttf at runtime via
+        # purego, so the build host needs them installed even though the
+        # binary never links them directly. Ubuntu 24.04 has no SDL3
+        # packages, so build the release branches from source.
+        run: |
+          build_sdl() { # $1 = repo, $2 = branch, $3 = install dir
+            git clone --depth 1 --branch "$2" "https://github.com/libsdl-org/$1"
+            cmake -S "$1" -B "build-$1" -G Ninja \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_INSTALL_PREFIX="$3" \
+              -DBUILD_SHARED_LIBS=ON \
+              -DSDL_TESTS=OFF
+            cmake --build "build-$1"
+            cmake --install "build-$1"
+          }
+          build_sdl SDL release-3.2.x /usr/local
+          build_sdl SDL_image release-3.2.x /usr/local
+          build_sdl SDL_ttf release-3.2.x /usr/local
+          sudo ldconfig
+
+      - name: Build AppImage
+        run: ./build-appimage.sh
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: appimage
+          path: mxl-launcher-*-x86_64.AppImage
+          if-no-files-found: error
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: mxl-launcher-*-x86_64.AppImage
