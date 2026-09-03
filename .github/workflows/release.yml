@@ -52,7 +52,7 @@ jobs:
               -DBUILD_SHARED_LIBS=ON \
               -DSDL_TESTS=OFF
             cmake --build "build-$1"
-            cmake --install "build-$1"
+            sudo cmake --install "build-$1"
           }
           build_sdl SDL release-3.2.x /usr/local
           build_sdl SDL_image release-3.2.x /usr/local
