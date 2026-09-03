@@ -44,10 +44,14 @@ echo "==> bundling shared libraries (no strip)"
 bundle_lib() {  # $1 = path to an installed .so
   cp -L "$1" "$APPDIR/usr/lib/$(basename "$1")" 2>/dev/null || true
   local dep
-  ldd "$1" 2>/dev/null | awk '/=> \// {print $3}' | grep -vE 'ld-linux|linux-vdso' | sort -u \
+  ldd "$1" 2>/dev/null | awk '/=> \// {print $3}' | grep -vE "$GLIBC_SKIP" | sort -u \
     | while read -r dep; do cp -L "$dep" "$APPDIR/usr/lib/$(basename "$dep")" 2>/dev/null || true; done || true
 }
-ldd "build/$APPNAME" 2>/dev/null | awk '/=> \// {print $3}' | grep -vE 'ld-linux|linux-vdso' | sort -u \
+# Never bundle the core glibc set: the host loader and libc must come from
+# the host (bundling libc makes AppRun's LD_LIBRARY_PATH hand the binary a
+# mismatched libc -> GLIBC_PRIVATE symbol lookup errors on launch).
+GLIBC_SKIP='ld-linux|linux-vdso|libc\.so|libm\.so|libpthread|libdl\.so|librt\.so|libresolv|libnss_|libutil|libanl|libBrokenLocale|libmvec|libcrypt|libgcc_s|libstdc\+\+'
+ldd "build/$APPNAME" 2>/dev/null | awk '/=> \// {print $3}' | grep -vE "$GLIBC_SKIP" | sort -u \
   | while read -r lib; do bundle_lib "$lib"; done || true
 
 # Explicit SDL3 runtime stack (dlopened by purego, invisible to the binary's
