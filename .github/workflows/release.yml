@@ -1,10 +1,11 @@
 name: Release
 
-# Build the AppImage and publish a GitHub release for every pushed tag
-# (v*). The version string is stamped from `git describe --tags`, so the
-# tag itself drives both the filename and the in-app version label.
+# Build an AppImage for branch pushes and v* tags. Only tags publish releases.
+# git describe --tags supplies the build version.
 on:
   push:
+    branches:
+      - "**"
     tags:
       - "v*"
 
@@ -29,11 +30,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential cmake ninja-build pkg-config \
+            build-essential cmake ninja-build pkg-config python3 \
             imagemagick \
-            libgl1-mesa-dev libasound2-dev libpulse-dev \
+            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
-            libxi-dev libxfixes-dev libwayland-dev libdecor-0-dev \
+            libxi-dev libxfixes-dev libwayland-dev libxkbcommon-dev libdecor-0-dev \
             libudev-dev libdbus-1-dev libpipewire-0.3-dev \
             libfreetype-dev libharfbuzz-dev \
             libpng-dev libjpeg-dev libwebp-dev
@@ -44,23 +45,45 @@ jobs:
         # binary never links them directly. Ubuntu 24.04 has no SDL3
         # packages, so build the release branches from source.
         run: |
-          build_sdl() { # $1 = repo, $2 = branch, $3 = install dir
-            git clone --depth 1 --branch "$2" "https://github.com/libsdl-org/$1"
-            cmake -S "$1" -B "build-$1" -G Ninja \
+          build_sdl() { # $1 = repo, $2 = branch, $3 = install dir; remaining arguments go to CMake
+            local repo="$1" branch="$2" prefix="$3"
+            shift 3
+            git clone --depth 1 --branch "$branch" "https://github.com/libsdl-org/$repo"
+            cmake -S "$repo" -B "build-$repo" -G Ninja \
               -DCMAKE_BUILD_TYPE=Release \
-              -DCMAKE_INSTALL_PREFIX="$3" \
+              -DCMAKE_INSTALL_PREFIX="$prefix" \
               -DBUILD_SHARED_LIBS=ON \
-              -DSDL_TESTS=OFF
-            cmake --build "build-$1"
-            sudo cmake --install "build-$1"
+              -DSDL_TESTS=OFF "$@"
+            cmake --build "build-$repo"
+            sudo cmake --install "build-$repo"
           }
-          build_sdl SDL release-3.2.x /usr/local
+          build_sdl SDL release-3.2.x /usr/local -DSDL_WAYLAND=ON -DSDL_X11=ON
           build_sdl SDL_image release-3.2.x /usr/local
           build_sdl SDL_ttf release-3.2.x /usr/local
           sudo ldconfig
 
       - name: Build AppImage
         run: ./build-appimage.sh
+
+      - name: Verify packaged SDL video drivers
+        # Check the bundled library, not the host SDL. No display server is necessary.
+        run: |
+          LD_LIBRARY_PATH="$PWD/AppDir/usr/lib" python3 - <<'PY'
+          import ctypes
+
+          sdl = ctypes.CDLL("./AppDir/usr/lib/libSDL3.so.0")
+          sdl.SDL_GetNumVideoDrivers.restype = ctypes.c_int
+          sdl.SDL_GetVideoDriver.argtypes = [ctypes.c_int]
+          sdl.SDL_GetVideoDriver.restype = ctypes.c_char_p
+          drivers = {
+              sdl.SDL_GetVideoDriver(i).decode()
+              for i in range(sdl.SDL_GetNumVideoDrivers())
+          }
+          print("Packaged SDL video drivers:", ", ".join(sorted(drivers)))
+          missing = {"wayland", "x11"} - drivers
+          if missing:
+              raise SystemExit("Packaged SDL lacks required video drivers: " + ", ".join(sorted(missing)))
+          PY
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
@@ -70,6 +93,7 @@ jobs:
           if-no-files-found: error
 
       - name: Create GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
