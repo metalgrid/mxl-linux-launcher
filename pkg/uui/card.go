@@ -73,7 +73,8 @@ func (c *Card) Draw(r *sdl.Renderer, scale float32) {
 	if c.Body != nil {
 		// Body (already physical-res, wrapped to logical width)
 		bw, bh := texSize(c.Body)
-		bx, by := Pos(c.X+10, c.Y+10+th+6, scale)
+		bx, by := Pos(c.X+10, c.Y+16, scale)
+		by += th
 		_ = copyTex(r, c.Body, nil, &sdl.Rect{X: bx, Y: by, W: bw, H: bh})
 	}
 
