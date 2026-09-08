@@ -1,10 +1,12 @@
 package uui
 
 import (
+	"fmt"
 	"os"
 	"unsafe"
 
 	"github.com/jupiterrider/purego-sdl3/sdl"
+	"github.com/jupiterrider/purego-sdl3/ttf"
 )
 
 // Run drives the event loop until the window is closed, dispatching input to
@@ -127,12 +129,33 @@ func (a *App) scaleMouse(ev *sdl.Event) {
 // updateScale recomputes Scale (renderOutputWidth / designWidth) and mouseScale
 // (pixelDensity / Scale). Called at startup and whenever the window's pixel
 // size changes (resize, monitor move). UI_SCALE overrides Scale for edge cases.
-// ponytail: cached fonts are not re-opened on a scale change, so text goes
-// slightly soft after a live resize until restart — acceptable for a launcher.
+// Fonts retain their pointers. Textures refresh on their next measurement or draw.
 func (a *App) updateScale() {
 	var pw int32
-	sdl.GetRenderOutputSize(a.Renderer, &pw, nil)
+	if !sdl.GetRenderOutputSize(a.Renderer, &pw, nil) || pw <= 0 || a.designW <= 0 {
+		return
+	}
 	density := float32(pw) / float32(a.designW)
-	a.Scale = resolveScale(density, os.Getenv("UI_SCALE"))
+	if err := a.resizeFonts(resolveScale(density, os.Getenv("UI_SCALE"))); err != nil {
+		fmt.Fprintln(os.Stderr, "resize fonts:", err)
+	}
 	a.mouseScale = sdl.GetWindowPixelDensity(a.Window) / a.Scale
+}
+
+func (a *App) resizeFonts(scale float32) error {
+	if scale == a.Scale {
+		return nil
+	}
+	for key, font := range a.fonts {
+		if !ttf.SetFontSize(font.Font, float32(key.size)*scale) {
+			err := sdlError("resize font")
+			// Keep the previous scale and font sizes if any resize fails.
+			for key, font := range a.fonts {
+				ttf.SetFontSize(font.Font, float32(key.size)*a.Scale)
+			}
+			return err
+		}
+	}
+	a.Scale = scale
+	return nil
 }

@@ -74,29 +74,51 @@ func (f *Font) Bold(on bool) {
 // TextTexture rasterizes one string with alpha-blended AA (SDL_ttf => FreeType).
 // Result is at physical resolution; caller should cache it. Empty text returns a
 // nil texture with no error (Label/TextInput guard nil Tex) so lazy-built labels
-// can start empty.
+// can start empty. Use TexSize and CopyTex to measure and draw the current raster.
+// App-owned renderers refresh text after resizing; SDL destruction releases the cache.
 func TextTexture(r *sdl.Renderer, f *ttf.Font, text string, col sdl.Color) (*sdl.Texture, error) {
 	if text == "" {
 		return nil, nil
 	}
-	surf := ttf.RenderTextBlended(f, text, 0, col)
-	if surf == nil {
-		return nil, fmt.Errorf("render text: %s", sdl.GetError())
-	}
-	defer sdl.DestroySurface(surf)
-	tex := sdl.CreateTextureFromSurface(r, surf)
-	if tex == nil {
-		return nil, fmt.Errorf("texture from surface: %s", sdl.GetError())
-	}
-	return tex, nil
+	return newTextRaster(r, f, text, col, 0, 1, false)
 }
 
 // WrapTexture renders word-wrapped text (for card bodies). wrapPx is in logical
 // pixels; it is scaled internally to physical.
 func WrapTexture(r *sdl.Renderer, f *ttf.Font, text string, col sdl.Color, wrapPx int32, scale float32) (*sdl.Texture, error) {
-	surf := ttf.RenderTextBlendedWrapped(f, text, 0, col, int32(float32(wrapPx)*scale))
+	return newTextRaster(r, f, text, col, wrapPx, scale, true)
+}
+
+func newTextRaster(r *sdl.Renderer, f *ttf.Font, text string, col sdl.Color, wrapPx int32, scale float32, wrapped bool) (*sdl.Texture, error) {
+	app := textApps[r]
+	if app != nil {
+		scale = app.Scale
+	}
+	tex, err := rasterText(r, f, text, col, wrapPx, scale, wrapped)
+	if err != nil {
+		return nil, err
+	}
+	if app != nil {
+		if err := cacheTextRaster(tex, &textRaster{
+			app: app, font: f, text: text, color: col,
+			wrap: wrapPx, wrapped: wrapped, scale: scale,
+		}); err != nil {
+			sdl.DestroyTexture(tex)
+			return nil, err
+		}
+	}
+	return tex, nil
+}
+
+func rasterText(r *sdl.Renderer, f *ttf.Font, text string, col sdl.Color, wrapPx int32, scale float32, wrapped bool) (*sdl.Texture, error) {
+	var surf *sdl.Surface
+	if wrapped {
+		surf = ttf.RenderTextBlendedWrapped(f, text, 0, col, int32(float32(wrapPx)*scale))
+	} else {
+		surf = ttf.RenderTextBlended(f, text, 0, col)
+	}
 	if surf == nil {
-		return nil, fmt.Errorf("wrap text: %s", sdl.GetError())
+		return nil, fmt.Errorf("render text: %s", sdl.GetError())
 	}
 	defer sdl.DestroySurface(surf)
 	tex := sdl.CreateTextureFromSurface(r, surf)
@@ -143,7 +165,7 @@ func toF(r *sdl.Rect) *sdl.FRect {
 }
 
 func copyTex(r *sdl.Renderer, t *sdl.Texture, src, dst *sdl.Rect) bool {
-	return sdl.RenderTexture(r, t, toF(src), toF(dst))
+	return sdl.RenderTexture(r, resolveTextRaster(t), toF(src), toF(dst))
 }
 
 func fillRect(r *sdl.Renderer, dst *sdl.Rect) bool { return sdl.RenderFillRect(r, toF(dst)) }
@@ -156,7 +178,7 @@ func setColor(r *sdl.Renderer, c sdl.Color) bool {
 
 func texSize(t *sdl.Texture) (int32, int32) {
 	var w, h float32
-	sdl.GetTextureSize(t, &w, &h)
+	sdl.GetTextureSize(resolveTextRaster(t), &w, &h)
 	return int32(w), int32(h)
 }
 
@@ -217,12 +239,13 @@ func NewLabel(r *sdl.Renderer, f *ttf.Font, text string, col sdl.Color, x, y int
 }
 
 func (l *Label) SetRect(r sdl.Rect) { l.X, l.Y = r.X, r.Y }
+
+// Size reports design pixels for text on an App-owned renderer.
 func (l *Label) Size() (int32, int32) {
 	if l.Tex == nil {
 		return 0, 0
 	}
-	w, h := TexSize(l.Tex)
-	return w, h
+	return logicalTextSize(l.Tex)
 }
 
 // Destroy frees the cached glyph texture. Nil-safe and idempotent.

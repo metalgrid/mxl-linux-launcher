@@ -3,6 +3,7 @@ package uui
 import (
 	"fmt"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -104,10 +105,11 @@ func NewApp(title string, designW, designH int32, assetsFS fs.FS) (*App, error) 
 	sdl.SetRenderDrawBlendMode(renderer, sdl.BlendModeBlend)
 
 	a := &App{
-		Window: window, Renderer: renderer, designW: designW,
+		Window: window, Renderer: renderer, designW: designW, Scale: 1, mouseScale: 1,
 		fonts: map[fontKey]*Font{}, assetsFS: assetsFS,
 	}
 	a.initScale()
+	textApps[renderer] = a
 	return a, nil
 }
 
@@ -237,6 +239,7 @@ func (a *App) Close() {
 	// are freed.
 	a.stopCompletions()
 	a.disposeTransient() // modal + overlay textures before renderer teardown
+	a.closeTextRasters()
 	for _, f := range a.fonts {
 		ttf.CloseFont(f.Font)
 	}
@@ -455,11 +458,11 @@ func (a *App) initScale() {
 // to 1.0 when it is non-positive).
 func resolveScale(pixelDensity float32, envOverride string) float32 {
 	if envOverride != "" {
-		if v, err := strconv.ParseFloat(envOverride, 32); err == nil && v > 0 {
+		if v, err := strconv.ParseFloat(envOverride, 32); err == nil && v > 0 && !math.IsInf(v, 0) {
 			return float32(v)
 		}
 	}
-	if pixelDensity <= 0 {
+	if pixelDensity <= 0 || math.IsNaN(float64(pixelDensity)) || math.IsInf(float64(pixelDensity), 0) {
 		pixelDensity = 1
 	}
 	return pixelDensity

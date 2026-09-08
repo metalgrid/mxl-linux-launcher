@@ -1,6 +1,9 @@
 package uui
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 func TestResolveScaleUsesMonitorPixelDensity(t *testing.T) {
 	if got := resolveScale(1.67, ""); got != 1.67 {
@@ -18,7 +21,17 @@ func TestResolveScaleOverride(t *testing.T) {
 }
 
 func TestResolveScaleFallsBackForInvalidDensity(t *testing.T) {
-	if got := resolveScale(0, ""); got != 1 {
-		t.Fatalf("resolveScale fallback = %v, want 1", got)
+	for _, density := range []float32{0, -1, float32(math.NaN()), float32(math.Inf(1))} {
+		if got := resolveScale(density, ""); got != 1 {
+			t.Fatalf("resolveScale(%v) = %v, want 1", density, got)
+		}
+	}
+}
+
+func TestResolveScaleRejectsInvalidOverride(t *testing.T) {
+	for _, override := range []string{"0", "-1", "NaN", "+Inf", "1e100", "invalid"} {
+		if got := resolveScale(1.5, override); got != 1.5 {
+			t.Fatalf("resolveScale override %q = %v, want 1.5", override, got)
+		}
 	}
 }
