@@ -79,6 +79,7 @@ func (f *newsFeed) PointerAt(x, y float32) bool {
 }
 
 func (f *newsFeed) Draw(r *sdl.Renderer, scale float32) {
+	f.scale = scale
 	f.applyPending(r)
 	f.row.SetRect(f.bounds)
 	f.row.Draw(r, scale)
