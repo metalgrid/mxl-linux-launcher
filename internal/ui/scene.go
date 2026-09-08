@@ -354,9 +354,7 @@ func (s *mainScene) buildFooter(buttonSkin *uui.ButtonSkin) (*uui.Row, error) {
 	s.ver = vl
 	// Explicit AlignCenter: NewCol defaults to AlignFill, which stretched the
 	// button to the version line's width whenever the drift text ran wide.
-	// The box divides by the CONSTRUCTION-TIME rasterization scale, not the
-	// live one (see versionLabelBox).
-	vlBox := newVersionLabelBox(s.ver, s.app.Scale)
+	vlBox := newVersionLabelBox(s.ver)
 	playCluster := uui.NewCol().Add(s.psb, 0, uui.AlignCenter).Add(vlBox, 0, uui.AlignCenter)
 	scrollIcon, err := uui.NewImage(r, fsys, "ui/scroll-icon.png", 0, 0, 34, 34)
 	if err != nil {
@@ -562,26 +560,22 @@ func (v *modVersionLabel) Size() (int32, int32) { return v.lbl.Size() }
 // it — never shift when the text changes.
 const versionBoxW = 300
 
-// versionLabelBox wraps the version label with that fixed logical width and
-// centers the glyphs inside. Needed because Label textures are physical-
-// resolution: feeding their size into logical layout inflated the cluster by
-// the display scale (moving the scroll button, skewing the centering).
+// versionLabelBox centers the label inside a fixed logical width.
 type versionLabelBox struct {
 	uui.Widget
 	inner *modVersionLabel
-	scale float32 // scale the textures were rasterized with
 	rect  sdl.Rect
 }
 
-func newVersionLabelBox(v *modVersionLabel, scale float32) *versionLabelBox {
-	return &versionLabelBox{Widget: v, inner: v, scale: scale}
+func newVersionLabelBox(v *modVersionLabel) *versionLabelBox {
+	return &versionLabelBox{Widget: v, inner: v}
 }
 
 // Size reports the FIXED box width; height follows the live texture so the
 // cluster row reserves the right vertical space.
 func (b *versionLabelBox) Size() (int32, int32) {
 	_, th := b.inner.Size()
-	return versionBoxW, int32(float32(th) / b.scale)
+	return versionBoxW, th
 }
 
 func (b *versionLabelBox) SetRect(r sdl.Rect) { b.rect = r }
@@ -590,8 +584,7 @@ func (b *versionLabelBox) SetRect(r sdl.Rect) { b.rect = r }
 // swapped whenever the text changes (drift vs plain tag), so a width captured
 // at construction would go stale and shove long lines off-center.
 func (b *versionLabelBox) Draw(r *sdl.Renderer, scale float32) {
-	tw, _ := b.inner.Size()
-	textW := int32(float32(tw) / b.scale)
+	textW, _ := b.inner.Size()
 	b.inner.SetRect(sdl.Rect{X: b.rect.X + centerOffset(b.rect.W, textW), Y: b.rect.Y})
 	b.inner.Draw(r, scale)
 }

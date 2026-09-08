@@ -288,7 +288,7 @@ func TestCenterOffset(t *testing.T) {
 // The box delegates draw/rect to the inner label and pins its own width.
 func TestVersionLabelBoxDelegation(t *testing.T) {
 	v := newTestVersionLabel("")
-	box := newVersionLabelBox(v, 2)
+	box := newVersionLabelBox(v)
 
 	if w, _ := box.Size(); w != versionBoxW {
 		t.Errorf("box width = %d, want %d", w, versionBoxW)
