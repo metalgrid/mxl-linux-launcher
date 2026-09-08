@@ -70,9 +70,8 @@ users by bundling them.
 | `pkg/uui` | reusable SDL3 widget toolkit package, importable outside this repo (`pkg/uui`) |
 | `assets/` | embedded fonts/art; per-directory `SOURCE.md` documents provenance and licensing |
 
-## Known limitations
-
-* Fonts are not re-rasterized after a live window resize until relaunch.
+Text follows the window scale. The launcher renders glyphs at the current
+pixel size after a resize, without stretching cached text.
 
 ## Licenses and attributions
 
