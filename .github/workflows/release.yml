@@ -17,12 +17,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0 # full history + tags for git describe
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
@@ -33,7 +33,7 @@ jobs:
             build-essential cmake ninja-build pkg-config python3 \
             libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
-            libxi-dev libxfixes-dev libwayland-dev libxkbcommon-dev libdecor-0-dev \
+            libxi-dev libxfixes-dev libxss-dev libxtst-dev libwayland-dev libxkbcommon-dev libdecor-0-dev \
             libudev-dev libdbus-1-dev libpipewire-0.3-dev \
             libfreetype-dev libharfbuzz-dev \
             libpng-dev libjpeg-dev libwebp-dev
@@ -103,7 +103,7 @@ jobs:
           test "$status" -eq 124
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: appimage
           path: mxl-launcher-*-x86_64.AppImage
@@ -111,7 +111,7 @@ jobs:
 
       - name: Create GitHub release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
           files: mxl-launcher-*-x86_64.AppImage
