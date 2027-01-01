@@ -471,7 +471,11 @@ func (b *playSetupButton) active() *uui.Button {
 	switch mainButtonMode(launcher.IsValidMedianXL(b.cfg.MedianXLDir), b.cfg.MXLVersion, b.latestTag()) {
 	case modePlay:
 		if b.play.OnClick == nil {
-			b.play.OnClick = func() { launcher.LaunchGame(b.ctx, b.app, b.cfg) }
+			b.play.OnClick = func() {
+				if err := launcher.LaunchGame(b.ctx, b.app, b.cfg); err != nil {
+					fmt.Fprintln(os.Stderr, "[launch]", err)
+				}
+			}
 		}
 		return b.play
 	case modeUpdate:

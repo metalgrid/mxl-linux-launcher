@@ -6,12 +6,17 @@ import (
 	"testing"
 )
 
+func TestLaunchGameRequiresInstallation(t *testing.T) {
+	if err := LaunchGame(t.Context(), nil, &Config{}); err == nil {
+		t.Fatal("launch accepted an empty installation path")
+	}
+}
+
 // TestBuildLaunchSpec pins the pure wine-command assembly: the exe leads the
 // args (followed by driver and optional fullscreen flags), WINEPREFIX is
 // always set and DISPLAY is blanked only for native Wayland, the median-xl
 // folder is the working directory, and game output stays wired to the
-// launcher's streams. LaunchGame itself is untested: gameExe shells out to
-// winepath via the hardcoded osRunner.
+// launcher's streams.
 func TestBuildLaunchSpec(t *testing.T) {
 	const exe = `Z:\games\d2\median-xl\Game.exe`
 

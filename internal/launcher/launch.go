@@ -31,15 +31,13 @@ func OpenURL(ctx context.Context, url string) {
 //
 // Virtual-desktop setup is a cancellable blocking call; the wine launch itself
 // is detached so closing the launcher never kills the running game.
-func LaunchGame(ctx context.Context, display DisplaySource, cfg *Config) {
+func LaunchGame(ctx context.Context, display DisplaySource, cfg *Config) error {
 	if cfg.MedianXLDir == "" {
-		fmt.Fprintln(os.Stderr, "[launch] median-xl install not configured")
-		return
+		return fmt.Errorf("median-xl install not configured")
 	}
 	exe, err := cfg.gameExe(ctx)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "[launch] resolve exe:", err)
-		return
+		return fmt.Errorf("resolve exe: %w", err)
 	}
 
 	if cfg.VirtualDesktop {
@@ -53,10 +51,10 @@ func LaunchGame(ctx context.Context, display DisplaySource, cfg *Config) {
 
 	spec := buildLaunchSpec(cfg, exe)
 	if err := (osRunner{}).Start(ctx, spec); err != nil {
-		fmt.Fprintln(os.Stderr, "[launch]", err)
-		return
+		return err
 	}
 	fmt.Fprintf(os.Stderr, "[launch] wine %v (cwd=%s prefix=%s wayland=%v)\n", spec.Args, spec.Dir, cfg.WinePrefix, cfg.NativeWayland)
+	return nil
 }
 
 // buildLaunchSpec assembles the wine command that runs the game: the exe
