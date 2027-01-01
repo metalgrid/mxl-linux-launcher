@@ -1,0 +1,14 @@
+checkbox, switch {
+  height: 18px;
+  min-height: 34px;
+  gap: 9px;
+  padding: 4px;
+  border-width: 1px;
+}
+checkbox { width: 18px; border-radius: 4px; }
+checkbox::part(mark) { font-size: 12px; }
+switch { width: 35px; border-radius: 9px; }
+switch::part(mark) { padding: 2px; }
+
+popover { padding: 6px; border-radius: 6px; }
+button { width: 132px; height: 34px; border-width: 1px; padding: 0; border-radius: 4px; }

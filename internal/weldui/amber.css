@@ -1,0 +1,15 @@
+checkbox, switch {
+  color: #dac7a3;
+  background-color: #211b17;
+  border-color: #a48c6c;
+}
+checkbox:hover, checkbox:focus, switch:hover, switch:focus { border-color: #ffcd8b; }
+checkbox:checked, switch:checked { background-color: #af8445; border-color: #dac7a3; }
+checkbox:checked::part(top), switch:checked::part(top) { background-color: #dfcfa0; }
+checkbox:checked::part(mark), switch:checked::part(mark) { background-color: #241a12; }
+switch::part(mark) { background-color: #dac7a3; }
+
+popover { background-color: #120f0e; }
+button { background-color: #2b201b; color: #dcbfa6; border-color: #120f0e; }
+button:hover, button:focus { background-color: #51251c; color: #ffdcaa; }
+button:active { background-color: #6a3425; }
