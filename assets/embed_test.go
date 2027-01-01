@@ -14,6 +14,7 @@ func TestFSContainsAllRuntimeAssets(t *testing.T) {
 		"background.png",
 		"logo.gif",
 		"icon.ico",
+		"icon.png",
 		"fonts/RobotoCondensed.ttf",
 		"fonts/fa-solid-900.ttf",
 		"fonts/fa-brands-400.ttf",

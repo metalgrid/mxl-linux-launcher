@@ -9,7 +9,7 @@ import (
 	"io/fs"
 )
 
-//go:embed background.png logo.gif icon.ico fonts cursors/*.png ui/*.webp ui/*.png
+//go:embed background.png logo.gif icon.ico icon.png fonts cursors/*.png ui/*.webp ui/*.png
 var embedded embed.FS
 
 // FS returns the read-only tree of bundled assets.
