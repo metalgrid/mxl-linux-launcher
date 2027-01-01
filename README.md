@@ -3,7 +3,7 @@
 A native Linux launcher for [Median XL](https://median-xl.com), a Diablo II mod.
 The launcher uses [Weld](https://github.com/metalgrid/weld) and SDL3.
 
-![Median XL launcher screenshot](docs/screenshot.png)
+![Weld-based Median XL launcher showing the latest news and the Play button](docs/screenshot.png)
 
 ## Features
 
