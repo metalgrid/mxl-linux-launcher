@@ -23,6 +23,7 @@ Typefaces
     https://fonts.google.com/specimen/Roboto+Condensed
 
 Code dependencies
+  * github.com/metalgrid/weld — Apache License, Version 2.0.
   * github.com/jupiterrider/purego-sdl3 — public domain (UNLICENSE).
   * github.com/ebitengine/purego — Apache License, Version 2.0.
 

@@ -36,7 +36,7 @@ func TestCardHighlightOnlyAddsOutline(t *testing.T) {
 	}
 }
 
-func TestPreview(t *testing.T) {
+func TestHome(t *testing.T) {
 	h, err := newHome(t.Context())
 	if err != nil {
 		t.Fatal(err)
