@@ -1,113 +1,103 @@
-// Command mxl-launcher is the native Linux launcher for Median XL, built on a
-// small SDL3/FreeType UI layer (github.com/metalgrid/mxl-linux-launcher/pkg/uui).
+// Command mxl-launcher runs the Median XL launcher with Weld.
 package main
 
 import (
 	"context"
 	"fmt"
+	"image"
+	"image/png"
 	"os"
-	"runtime/debug"
+	"runtime"
 
 	"github.com/jupiterrider/purego-sdl3/sdl"
-
-	"github.com/metalgrid/mxl-linux-launcher/pkg/uui"
-
 	"github.com/metalgrid/mxl-linux-launcher/assets"
 	"github.com/metalgrid/mxl-linux-launcher/internal/launcher"
-	"github.com/metalgrid/mxl-linux-launcher/internal/ui"
+	"github.com/metalgrid/mxl-linux-launcher/internal/weldui"
+	"github.com/metalgrid/weld"
+	"github.com/metalgrid/weld/ui"
+	"golang.org/x/image/draw"
 )
 
-// version is the -ldflags override (build-appimage.sh stamps git describe
-// here). Plain `go build` leaves it "dev"; versionLabel() then falls back to
-// the VCS revision Go records in the build info automatically.
-var version = "dev"
-
-// versionLabel resolves the string the corner label shows: the -ldflags stamp
-// when set, otherwise the short VCS revision from the embedded build info
-// (marked ".dirty" for uncommitted trees), else "dev".
-func versionLabel() string {
-	if version != "dev" {
-		return version
-	}
-	bi, ok := debug.ReadBuildInfo()
-	if !ok {
-		return "dev"
-	}
-	var rev string
-	dirty := false
-	for _, s := range bi.Settings {
-		switch s.Key {
-		case "vcs.revision":
-			rev = s.Value
-		case "vcs.modified":
-			dirty = s.Value == "true"
-		}
-	}
-	if rev == "" {
-		return "dev"
-	}
-	if len(rev) > 7 {
-		rev = rev[:7]
-	}
-	if dirty {
-		rev += ".dirty"
-	}
-	return rev
-}
+func init() { runtime.LockOSThread() }
 
 func main() {
 	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-// run starts the app and defers App.Close so SDL resources and the extracted
-// font temp dir are released on every exit path (including scene-build errors).
-// The context spans the whole process: HTTP and blocking process calls derive
-// from it, so they are cancelled once the app begins shutting down.
 func run() error {
+	options := weld.Options{Title: "Median XL Launcher", AppID: "mxl-launcher", Width: 900, Height: 600, MinWidth: 900, MinHeight: 600, Fonts: make(map[string]ui.Font), Cursors: make(map[ui.Cursor]weld.CursorImage)}
+	for name, file := range map[string]string{"body": "RobotoCondensed.ttf", "solid": "fa-solid-900.ttf", "brands": "fa-brands-400.ttf", "display": "metamorphous.otf"} {
+		font, err := ui.LoadFontFS(assets.FS(), "fonts/"+file)
+		if err != nil {
+			return err
+		}
+		options.Fonts[name] = font
+	}
+	icon, err := ui.LoadImageFS(assets.FS(), "icon.png")
+	if err != nil {
+		return err
+	}
+	options.Icon = icon
+	for role, file := range map[ui.Cursor]string{ui.CursorDefault: "d2r-pointing-hand.png", ui.CursorPointer: "d2r-clicking-hand.png"} {
+		cursor, err := loadCursor("cursors/" + file)
+		if err != nil {
+			return fmt.Errorf("cursor %s: %w", file, err)
+		}
+		options.Cursors[role] = cursor
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	return weldui.Run(ctx, options, displaySnapshot)
+}
 
-	// Wayland compositors match this ID to mxl-launcher.desktop to resolve the
-	// taskbar icon. Set it before SDL creates the window.
-	_ = sdl.SetHint(sdl.HintAppID, "mxl-launcher")
-	_ = sdl.SetHint(sdl.HintAppName, "Median XL Launcher")
+// Weld does not expose monitor metrics. Snapshot SDL's current display on
+// the UI thread, not from the Wine worker.
+type display struct {
+	width, height int32
+	dpi           int
+}
 
-	app, err := uui.NewApp("Median XL Launcher", ui.DesignW(), ui.DesignH(), assets.FS())
+func (d display) DisplayMetrics() (int32, int32, int) { return d.width, d.height, d.dpi }
+
+func displaySnapshot() launcher.DisplaySource {
+	d := display{1920, 1080, 96}
+	window := sdl.GetKeyboardFocus()
+	if window == nil {
+		window = sdl.GetMouseFocus()
+	}
+	if window != nil {
+		if mode := sdl.GetDesktopDisplayMode(sdl.GetDisplayForWindow(window)); mode != nil {
+			d.width = int32(float32(mode.W) * mode.PixelDensity)
+			d.height = int32(float32(mode.H) * mode.PixelDensity)
+			d.dpi = max(96, int(96*mode.PixelDensity+0.5))
+		}
+	}
+	return d
+}
+
+func loadCursor(path string) (weld.CursorImage, error) {
+	f, err := assets.Open(path)
 	if err != nil {
-		return fmt.Errorf("init: %w", err)
+		return weld.CursorImage{}, err
 	}
-	defer app.Close()
-
-	if err := app.LoadWindowIcon("icon.ico"); err != nil {
-		fmt.Fprintln(os.Stderr, "window icon:", err)
-	}
-	if err := app.LoadCursors(
-		"cursors/d2r-pointing-hand.png",
-		"cursors/d2r-clicking-hand.png",
-		4, 11,
-	); err != nil {
-		fmt.Fprintln(os.Stderr, "cursor:", err)
-	}
-
-	// One process-scoped SDL file picker; stopped before App.Close (deferred
-	// later => runs first under LIFO) so no native dialog launches during SDL
-	// teardown.
-	picker := uui.NewSDLFilePicker(app)
-	defer picker.Stop()
-
-	cfg, err := launcher.LoadConfig(ctx)
+	defer f.Close()
+	src, err := png.Decode(f)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "config:", err)
-		cfg = &launcher.Config{}
+		return weld.CursorImage{}, err
 	}
-
-	scene, err := ui.BuildScene(ctx, app, cfg, picker, versionLabel())
+	size := src.Bounds().Size()
+	base := image.NewRGBA(image.Rectangle{Max: size.Div(2)})
+	draw.BiLinear.Scale(base, base.Bounds(), src, src.Bounds(), draw.Src, nil)
+	small, err := ui.NewImage(base)
 	if err != nil {
-		return fmt.Errorf("scene: %w", err)
+		return weld.CursorImage{}, err
 	}
-	app.Run(scene)
-	return nil
+	large, err := ui.LoadImageFS(assets.FS(), path)
+	if err != nil {
+		return weld.CursorImage{}, err
+	}
+	return weld.CursorImage{Image: small, Image2x: large, Hotspot: image.Pt(4, 11).Div(2)}, nil
 }

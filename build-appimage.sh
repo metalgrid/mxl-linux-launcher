@@ -24,16 +24,20 @@ APPDIR=AppDir
 
 echo "==> building binary"
 mkdir -p build
-go build -trimpath -ldflags "-s -w -X github.com/metalgrid/mxl-linux-launcher/cmd/mxl-launcher.version=$VERSION" -o "build/$APPNAME" ./cmd/mxl-launcher
+go build -trimpath -ldflags "-s -w" -o "build/$APPNAME" ./cmd/mxl-launcher
 
 echo "==> assembling AppDir"
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib"
 cp "build/$APPNAME" "$APPDIR/usr/bin/$APPNAME"
 cp "packaging/mxl-launcher.desktop" "$APPDIR/$APPNAME.desktop"
-# Icon: first frame of the launcher's icon.ico at 256x256, else the background.
-magick "assets/icon.ico[0]" -resize 256x256 "$APPDIR/$APPNAME.png" 2>/dev/null \
-  || cp assets/background.png "$APPDIR/$APPNAME.png"
+cp assets/icon.png "$APPDIR/$APPNAME.png"
+
+licenses="$APPDIR/usr/share/doc/$APPNAME"
+mkdir -p "$licenses"
+weld="$(go list -m -f '{{.Dir}}' github.com/metalgrid/weld)"
+cp LICENSE NOTICE assets/fonts/OFL-1.1.txt "$weld/THIRD_PARTY_NOTICES.md" "$licenses/"
+cp "$weld/internal/icons/LICENSE.txt" "$licenses/Font-Awesome.txt"
 
 echo "==> bundling shared libraries (no strip)"
 # Copy a .so and every dependency its own ldd names (transitive deps). purego
