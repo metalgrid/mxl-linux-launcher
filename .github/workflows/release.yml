@@ -31,7 +31,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential cmake ninja-build pkg-config python3 \
-            imagemagick \
             libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
             libxi-dev libxfixes-dev libwayland-dev libxkbcommon-dev libdecor-0-dev \
@@ -43,7 +42,7 @@ jobs:
         # The launcher dlopens SDL3/SDL3_image/SDL3_ttf at runtime via
         # purego, so the build host needs them installed even though the
         # binary never links them directly. Ubuntu 24.04 has no SDL3
-        # packages, so build the release branches from source.
+        # packages, so build the pinned releases from source.
         run: |
           build_sdl() { # $1 = repo, $2 = branch, $3 = install dir; remaining arguments go to CMake
             local repo="$1" branch="$2" prefix="$3"
@@ -57,10 +56,16 @@ jobs:
             cmake --build "build-$repo"
             sudo cmake --install "build-$repo"
           }
-          build_sdl SDL release-3.2.x /usr/local -DSDL_WAYLAND=ON -DSDL_X11=ON
-          build_sdl SDL_image release-3.2.x /usr/local
-          build_sdl SDL_ttf release-3.2.x /usr/local
+          build_sdl SDL release-3.4.22 /usr/local -DSDL_WAYLAND=ON -DSDL_X11=ON
+          build_sdl SDL_image release-3.4.10 /usr/local
+          build_sdl SDL_ttf release-3.2.2 /usr/local
           sudo ldconfig
+
+      - name: Verify the launcher
+        run: |
+          go mod verify
+          go vet ./...
+          go test -race -count=1 ./...
 
       - name: Build AppImage
         run: ./build-appimage.sh
@@ -72,6 +77,8 @@ jobs:
           import ctypes
 
           sdl = ctypes.CDLL("./AppDir/usr/lib/libSDL3.so.0")
+          if sdl.SDL_GetVersion() < 3004000:
+              raise SystemExit("Weld requires SDL 3.4 or newer")
           sdl.SDL_GetNumVideoDrivers.restype = ctypes.c_int
           sdl.SDL_GetVideoDriver.argtypes = [ctypes.c_int]
           sdl.SDL_GetVideoDriver.restype = ctypes.c_char_p
@@ -84,6 +91,16 @@ jobs:
           if missing:
               raise SystemExit("Packaged SDL lacks required video drivers: " + ", ".join(sorted(missing)))
           PY
+
+      - name: Check packaged launcher startup
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_RENDER_DRIVER: software
+        run: |
+          status=0
+          timeout -k 5s 5s ./AppDir/AppRun || status=$?
+          # A running GUI reaches the timeout. An early exit is a failure.
+          test "$status" -eq 124
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
